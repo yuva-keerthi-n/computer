@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Inside a Computer — A Microscopic Journey</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Outfit:wght@200;300;400;500&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:#000;color:#e6edf3;font-family:'Outfit',sans-serif;overflow-x:hidden;cursor:none}
+
+/* CURSOR - circuit dot */
+#cur{position:fixed;width:8px;height:8px;background:#00ff88;border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);box-shadow:0 0 10px #00ff88}
+#cur2{position:fixed;width:32px;height:32px;border:1px solid rgba(0,255,136,.35);border-radius:2px;pointer-events:none;z-index:9998;transform:translate(-50%,-50%)}
+
+/* LOADER */
+#loader{position:fixed;inset:0;z-index:10000;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;transition:opacity .9s;font-family:'Share Tech Mono',monospace}
+#loader.out{opacity:0;pointer-events:none}
+.ld-chip{position:relative;width:140px;height:140px}
+.ld-chip svg{display:block}
+.ld-title{font-size:clamp(1.5rem,5vw,2.8rem);color:#00ff88;letter-spacing:.1em;text-align:center}
+.ld-sub{font-size:.6rem;letter-spacing:.3em;color:rgba(0,255,136,.5)}
+.ld-bar{width:200px;height:2px;background:rgba(0,255,136,.15);border-radius:2px}
+.ld-fill{height:100%;background:#00ff88;border-radius:2px;width:0;transition:width 2.2s cubic-bezier(.4,0,.2,1);box-shadow:0 0 8px #00ff88}
+
+/* PROGRESS */
+#pbar{position:fixed;top:0;left:0;height:2px;background:linear-gradient(90deg,#00ff88,#4488ff,#ff6b35);z-index:500;width:0;box-shadow:0 0 6px #00ff88}
+
+/* HUD */
+#hud{position:fixed;right:2rem;top:50%;transform:translateY(-50%);z-index:200;text-align:right;pointer-events:none;font-family:'Share Tech Mono',monospace}
+.hud-d{font-size:2rem;font-weight:700;color:#00ff88;line-height:1;text-shadow:0 0 15px rgba(0,255,136,.4)}
+.hud-u{font-size:.48rem;letter-spacing:.2em;color:rgba(0,255,136,.4);margin-top:.2rem}
+.hud-sep{width:1px;height:50px;background:linear-gradient(to bottom,transparent,rgba(0,255,136,.25));margin:.7rem 0 .7rem auto}
+.hud-z{font-size:.46rem;letter-spacing:.15em;color:rgba(255,255,255,.2)}
+.hud-t{font-size:.55rem;color:#00ff88;margin-top:.4rem}
+
+/* NAV */
+#nav{position:fixed;left:2rem;top:50%;transform:translateY(-50%);z-index:200;display:flex;flex-direction:column;gap:1.4rem}
+.dot{width:5px;height:5px;border-radius:2px;background:rgba(255,255,255,.2);cursor:pointer;transition:all .4s;position:relative}
+.dot.on{background:#00ff88;box-shadow:0 0 8px #00ff88;height:22px}
+.dot::after{content:attr(data-l);position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:.5rem;letter-spacing:.1em;color:rgba(255,255,255,.3);white-space:nowrap;opacity:0;transition:opacity .2s;font-family:'Share Tech Mono',monospace}
+.dot:hover::after{opacity:1}
+
+/* LETTERBOX */
+.lb{position:fixed;left:0;right:0;z-index:150;pointer-events:none;background:#000}
+#lbt{top:0;height:50px}#lbb{bottom:0;height:50px}
+
+/* SCROLL HINT */
+#hint{position:fixed;bottom:3rem;left:50%;transform:translateX(-50%);z-index:200;text-align:center;animation:hshow 5s ease 3s both}
+@keyframes hshow{0%,100%{opacity:0}20%,80%{opacity:1}}
+#hint p{font-size:.52rem;letter-spacing:.28em;color:rgba(0,255,136,.35);margin-bottom:.5rem;font-family:'Share Tech Mono',monospace}
+.hb{width:1px;height:30px;background:linear-gradient(to bottom,transparent,#00ff88);margin:0 auto;animation:hbp 1.5s ease-in-out infinite}
+@keyframes hbp{0%,100%{opacity:.2}50%{opacity:1}}
+
+/* SECTIONS */
+section{position:relative;min-height:100vh;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#s0{background:radial-gradient(ellipse at 50% 100%,#001a0a 0%,#000800 50%,#000 100%)}
+#s1{background:radial-gradient(ellipse at 30% 50%,#001428 0%,#000814 50%,#000 100%)}
+#s2{background:radial-gradient(ellipse at 70% 50%,#150a00 0%,#0a0500 50%,#000 100%)}
+#s3{background:radial-gradient(ellipse at 50% 30%,#0a0028 0%,#050014 50%,#000 100%)}
+#s4{background:radial-gradient(ellipse at 50% 50%,#00141e 0%,#000a12 50%,#000 100%)}
+
+/* CONTENT */
+.zc{position:relative;z-index:20;text-align:center;padding:7rem 2rem;max-width:700px;width:100%}
+.chip{display:inline-block;font-size:.58rem;letter-spacing:.25em;color:rgba(0,255,136,.85);border:1px solid rgba(0,255,136,.2);border-radius:4px;padding:.3rem 1rem;background:rgba(0,10,5,.6);backdrop-filter:blur(10px);margin-bottom:2rem;opacity:0;transform:translateY(-10px);transition:opacity .6s,transform .6s;font-family:'Share Tech Mono',monospace}
+.chip.on{opacity:1;transform:translateY(0)}
+.zt{font-family:'Playfair Display',serif;font-size:clamp(3rem,8vw,7rem);font-weight:900;line-height:.92;margin-bottom:1.8rem;overflow:hidden}
+.zt .ln{display:block;transform:translateY(106%);transition:transform 1s cubic-bezier(.16,1,.3,1)}
+.zt .ln.on{transform:translateY(0)}
+.zt em{font-style:italic;color:#00ff88}
+.zt .bl{color:#4488ff}
+.zt .rd{color:#ff6b35}
+.zt .yw{color:#ffd700}
+.zt .pp{color:#c864ff}
+.dv{width:40px;height:2px;background:linear-gradient(90deg,#00ff88,#4488ff);margin:0 auto 1.8rem;opacity:0;transition:opacity .5s .2s;border-radius:2px}
+.dv.on{opacity:1}
+.zb{font-size:clamp(.85rem,1.4vw,1rem);line-height:1.9;color:rgba(230,237,243,.5);max-width:500px;margin:0 auto 2.5rem;font-weight:200;opacity:0;transform:translateY(14px);transition:opacity .8s .3s,transform .8s .3s}
+.zb.on{opacity:1;transform:translateY(0)}
+.sr{display:flex;gap:2rem;justify-content:center;flex-wrap:wrap;margin-bottom:2rem;opacity:0;transform:translateY(10px);transition:opacity .7s .45s,transform .7s .45s}
+.sr.on{opacity:1;transform:translateY(0)}
+.si .n{font-family:'Share Tech Mono',monospace;font-size:2.8rem;font-weight:700;color:#00ff88;line-height:1}
+.si .l{font-size:.52rem;letter-spacing:.16em;color:rgba(230,237,243,.35);margin-top:.2rem}
+.fnote{margin-top:3rem;font-size:.52rem;letter-spacing:.22em;color:rgba(0,255,136,.2);font-family:'Share Tech Mono',monospace}
+
+/* ══ CIRCUIT ANIMATIONS ══ */
+/* Electron flowing along wire */
+.electron{position:absolute;width:5px;height:5px;border-radius:50%;pointer-events:none;animation:electronflow linear infinite}
+@keyframes electronflow{from{offset-distance:0%}to{offset-distance:100%}}
+
+/* Generic pulse dot */
+.pdot{position:absolute;border-radius:50%;pointer-events:none;animation:pdotpulse ease-in-out infinite}
+@keyframes pdotpulse{0%,100%{transform:scale(1);opacity:.3}50%{transform:scale(2);opacity:1}}
+
+/* Data packet flying */
+.packet{position:absolute;pointer-events:none;border-radius:2px;animation:packetfly linear infinite}
+@keyframes packetfly{from{transform:translateX(-20vw)}to{transform:translateX(115vw)}}
+.packet2{animation-name:packetfly2}
+@keyframes packetfly2{from{transform:translateX(115vw)}to{transform:translateX(-20vw)}}
+
+/* Transistor gate fire */
+@keyframes gatetrigger{0%,100%{fill:#001400;stroke:#00ff88}50%{fill:#00ff88;stroke:#00ff88}}
+
+/* Clock pulse */
+@keyframes clockpulse{0%,49%{opacity:.3}50%,100%{opacity:1}}
+
+/* Circuit trace glow */
+@keyframes traceglow{0%,100%{stroke-dashoffset:0;opacity:.4}50%{opacity:1}}
+
+/* Pixel render */
+@keyframes pixelrender{0%{opacity:0;transform:scale(0)}50%{opacity:1;transform:scale(1.2)}100%{opacity:1;transform:scale(1)}}
+
+/* RAM cell blink */
+@keyframes ramcell{0%,100%{fill:#001400}50%{fill:#00ff88}}
+
+/* Network ping */
+@keyframes pingwave{from{r:5;opacity:.8}to{r:40;opacity:0}}
+
+/* Float generic */
+@keyframes gentlefloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+@keyframes bipulse{0%,100%{opacity:.15;transform:scale(1)}50%{opacity:1;transform:scale(1.8)}}
+@keyframes cardpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+
+/* Responsive */
+@media(max-width:768px){#hud{right:.8rem}#nav{left:.6rem}.zt{font-size:clamp(2.5rem,10vw,4.5rem)}.si .n{font-size:2.2rem}#lbt,#lbb{height:36px}}
+@media(max-width:480px){#hud{display:none}}
+</style>
+</head>
+<body>
+
+<!-- LOADER - chip powering up -->
+<div id="loader">
+  <div class="ld-chip">
+    <svg width="140" height="140" viewBox="0 0 140 140" xmlns="http://www.w3.org/2000/svg">
+      <rect x="30" y="30" width="80" height="80" rx="6" fill="#001400" stroke="#00ff88" stroke-width="2"/>
+      <rect x="38" y="38" width="64" height="64" rx="4" fill="#002200" stroke="#00cc66" stroke-width="1"/>
+      <!-- chip grid pattern -->
+      <g stroke="#00ff88" stroke-width=".5" opacity=".4">
+        <line x1="38" y1="52" x2="102" y2="52"/><line x1="38" y1="66" x2="102" y2="66"/>
+        <line x1="38" y1="80" x2="102" y2="80"/><line x1="38" y1="94" x2="102" y2="94"/>
+        <line x1="52" y1="38" x2="52" y2="102"/><line x1="66" y1="38" x2="66" y2="102"/>
+        <line x1="80" y1="38" x2="80" y2="102"/><line x1="94" y1="38" x2="94" y2="102"/>
+      </g>
+      <!-- pins left -->
+      <g stroke="#00ff88" stroke-width="2"><line x1="20" y1="42" x2="30" y2="42"/><line x1="20" y1="52" x2="30" y2="52"/><line x1="20" y1="62" x2="30" y2="62"/><line x1="20" y1="72" x2="30" y2="72"/><line x1="20" y1="82" x2="30" y2="82"/><line x1="20" y1="92" x2="30" y2="92"/><line x1="20" y1="102" x2="30" y2="102"/></g>
+      <!-- pins right -->
+      <g stroke="#00ff88" stroke-width="2"><line x1="110" y1="42" x2="120" y2="42"/><line x1="110" y1="52" x2="120" y2="52"/><line x1="110" y1="62" x2="120" y2="62"/><line x1="110" y1="72" x2="120" y2="72"/><line x1="110" y1="82" x2="120" y2="82"/><line x1="110" y1="92" x2="120" y2="92"/><line x1="110" y1="102" x2="120" y2="102"/></g>
+      <!-- pins top -->
+      <g stroke="#00ff88" stroke-width="2"><line x1="42" y1="20" x2="42" y2="30"/><line x1="56" y1="20" x2="56" y2="30"/><line x1="70" y1="20" x2="70" y2="30"/><line x1="84" y1="20" x2="84" y2="30"/><line x1="98" y1="20" x2="98" y2="30"/></g>
+      <!-- pins bottom -->
+      <g stroke="#00ff88" stroke-width="2"><line x1="42" y1="110" x2="42" y2="120"/><line x1="56" y1="110" x2="56" y2="120"/><line x1="70" y1="110" x2="70" y2="120"/><line x1="84" y1="110" x2="84" y2="120"/><line x1="98" y1="110" x2="98" y2="120"/></g>
+      <!-- center glow -->
+      <circle cx="70" cy="70" r="15" fill="rgba(0,255,136,.1)" stroke="#00ff88" stroke-width="1.5" style="animation:cardpulse 1s ease-in-out infinite"/>
+      <text x="70" y="75" font-size="12" fill="#00ff88" text-anchor="middle" font-family="Share Tech Mono,monospace" style="animation:bipulse 1s infinite">IC</text>
+    </svg>
+  </div>
+  <div class="ld-title">INSIDE A COMPUTER</div>
+  <div class="ld-sub">Shrinking to nanoscale...</div>
+  <div class="ld-bar"><div class="ld-fill" id="ldfill"></div></div>
+</div>
+
+<!-- Cursor -->
+<div id="cur"></div>
+<div id="cur2"></div>
+<div id="pbar"></div>
+<div class="lb" id="lbt"></div>
+<div class="lb" id="lbb"></div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-d" id="hd">0V</div>
+  <div class="hud-u" id="hu">VOLTAGE</div>
+  <div class="hud-sep"></div>
+  <div class="hud-z" id="hz">POWER SUPPLY</div>
+  <div class="hud-t" id="ht">// idle</div>
+</div>
+
+<!-- Nav -->
+<nav id="nav">
+  <div class="dot on" data-i="0" data-l="Power On"></div>
+  <div class="dot" data-i="1" data-l="CPU"></div>
+  <div class="dot" data-i="2" data-l="RAM / Storage"></div>
+  <div class="dot" data-i="3" data-l="GPU"></div>
+  <div class="dot" data-i="4" data-l="Network"></div>
+</nav>
+<div id="hint"><p>// SHRINK TO ENTER</p><div class="hb"></div></div>
+
+<!-- ══════════════════════
+     ZONE 1: POWER ON
+══════════════════════ -->
+<section id="s0">
+  <div id="electrons0" style="position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3"></div>
+
+  <!-- CIRCUIT BOARD background traces -->
+  <svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;opacity:.18" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <!-- horizontal traces -->
+    <path d="M0,150 L200,150 L200,250 L600,250 L600,150 L1000,150 L1000,300 L1440,300" stroke="#00ff88" stroke-width="1.5" fill="none" stroke-dasharray="8,4"/>
+    <path d="M0,400 L300,400 L300,200 L700,200 L700,450 L1200,450 L1200,350 L1440,350" stroke="#00ff88" stroke-width="1" fill="none" stroke-dasharray="6,3"/>
+    <path d="M0,600 L150,600 L150,500 L500,500 L500,650 L900,650 L900,550 L1440,550" stroke="#00ff88" stroke-width="1.5" fill="none" stroke-dasharray="8,4"/>
+    <path d="M0,750 L400,750 L400,700 L800,700 L800,780 L1440,780" stroke="#00ff88" stroke-width="1" fill="none" stroke-dasharray="5,3"/>
+    <!-- vias (connection dots) -->
+    <circle cx="200" cy="150" r="5" fill="#001400" stroke="#00ff88" stroke-width="1.5"/>
+    <circle cx="200" cy="250" r="5" fill="#001400" stroke="#00ff88" stroke-width="1.5"/>
+    <circle cx="600" cy="250" r="5" fill="#001400" stroke="#00ff88" stroke-width="1.5"/>
+    <circle cx="300" cy="400" r="5" fill="#001400" stroke="#00ff88" stroke-width="1.5"/>
+    <circle cx="700" cy="200" r="5" fill="#001400" stroke="#00ff88" stroke-width="1.5"/>
+    <circle cx="150" cy="600" r="5" fill="#001400" stroke="#00ff88" stroke-width="1.5"/>
+    <circle cx="500" cy="500" r="5" fill="#001400" stroke="#00ff88" stroke-width="1.5"/>
+  </svg>
+
+  <!-- FREE: power supply unit + electricity surge -->
+  <div style="position:absolute;right:6%;top:50%;transform:translateY(-50%);pointer-events:none;z-index:8;animation:gentlefloat 5s ease-in-out infinite">
+    <svg width="220" height="240" viewBox="0 0 220 240" xmlns="http://www.w3.org/2000/svg">
+      <!-- PSU body -->
+      <rect x="20" y="30" width="180" height="160" rx="8" fill="#111" stroke="#333" stroke-width="2"/>
+      <rect x="22" y="32" width="176" height="156" rx="7" fill="#1a1a1a"/>
+      <!-- fan -->
+      <circle cx="60" cy="110" r="40" fill="#0d0d0d" stroke="#333" stroke-width="1.5"/>
+      <circle cx="60" cy="110" r="35" fill="none" stroke="#222" stroke-width="1"/>
+      <!-- fan blades -->
+      <g style="transform-origin:60px 110px;animation:gentlefloat 0.5s linear infinite" transform="rotate(0,60,110)">
+        <path d="M60,75 Q75,90 60,110 Q55,90 60,75Z" fill="#2a2a2a" stroke="#333" stroke-width=".5"/>
+        <path d="M60,110 Q80,105 95,110 Q75,120 60,110Z" fill="#2a2a2a" stroke="#333" stroke-width=".5" transform="rotate(90,60,110)"/>
+        <path d="M60,110 Q55,90 60,75 Q65,90 60,110Z" fill="#2a2a2a" stroke="#333" stroke-width=".5" transform="rotate(180,60,110)"/>
+        <path d="M60,110 Q75,120 95,110 Q75,105 60,110Z" fill="#2a2a2a" stroke="#333" stroke-width=".5" transform="rotate(270,60,110)"/>
+      </g>
+      <circle cx="60" cy="110" r="8" fill="#333" stroke="#444" stroke-width="1"/>
+      <!-- voltage switches and label -->
+      <text x="130" y="65" font-size="9" fill="#00ff88" font-family="Share Tech Mono,monospace" text-anchor="middle">PSU</text>
+      <text x="130" y="78" font-size="7" fill="#888" font-family="Share Tech Mono,monospace" text-anchor="middle">850W GOLD</text>
+      <!-- power connectors -->
+      <rect x="110" y="90" width="70" height="12" rx="2" fill="#111" stroke="#555" stroke-width="1"/>
+      <g fill="#ffd700"><rect x="113" y="93" width="6" height="6" rx="1"/><rect x="122" y="93" width="6" height="6" rx="1"/><rect x="131" y="93" width="6" height="6" rx="1"/><rect x="140" y="93" width="6" height="6" rx="1"/><rect x="149" y="93" width="6" height="6" rx="1"/><rect x="158" y="93" width="6" height="6" rx="1"/><rect x="167" y="93" width="6" height="6" rx="1"/></g>
+      <rect x="110" y="108" width="70" height="12" rx="2" fill="#111" stroke="#555" stroke-width="1"/>
+      <g fill="#ff6b35"><rect x="113" y="111" width="6" height="6" rx="1"/><rect x="122" y="111" width="6" height="6" rx="1"/><rect x="131" y="111" width="6" height="6" rx="1"/><rect x="140" y="111" width="6" height="6" rx="1"/></g>
+      <!-- indicator LEDs -->
+      <circle cx="115" cy="150" r="5" fill="#00ff88" style="animation:bipulse .8s ease-in-out infinite"/>
+      <circle cx="130" cy="150" r="5" fill="#ffd700" style="animation:bipulse .8s ease-in-out infinite .2s"/>
+      <circle cx="145" cy="150" r="5" fill="#ff6b35" style="animation:bipulse .8s ease-in-out infinite .4s"/>
+      <text x="130" y="168" font-size="6" fill="#666" text-anchor="middle" font-family="Share Tech Mono,monospace">12V 5V 3.3V</text>
+      <!-- power cable going in -->
+      <rect x="85" y="180" width="50" height="20" rx="4" fill="#111" stroke="#555" stroke-width="1.5"/>
+      <rect x="95" y="183" width="30" height="14" rx="2" fill="#222"/>
+      <line x1="110" y1="200" x2="110" y2="230" stroke="#333" stroke-width="8" stroke-linecap="round"/>
+      <line x1="110" y1="200" x2="110" y2="230" stroke="#444" stroke-width="6" stroke-linecap="round"/>
+      <!-- power switch -->
+      <rect x="170" y="175" width="28" height="16" rx="4" fill="#111" stroke="#555" stroke-width="1.5"/>
+      <rect x="175" y="178" width="18" height="10" rx="3" fill="#00ff88" style="animation:bipulse 2s ease-in-out infinite"/>
+      <text x="184" y="186" font-size="6" fill="#001400" text-anchor="middle" font-family="sans-serif" font-weight="bold">ON</text>
+    </svg>
+  </div>
+
+  <!-- ELECTRICITY BOLT -->
+  <div style="position:absolute;left:8%;top:40%;pointer-events:none;z-index:7;animation:gentlefloat 3s ease-in-out infinite .5s">
+    <svg width="80" height="140" viewBox="0 0 80 140" xmlns="http://www.w3.org/2000/svg">
+      <!-- lightning bolt -->
+      <path d="M50,5 L20,70 L40,70 L15,135 L65,55 L42,55 L65,5Z" fill="#111" stroke="#111" stroke-width="2"/>
+      <path d="M48,8 L20,70 L38,70 L14,132 L62,58 L40,58 L62,8Z" fill="#ffd700"/>
+      <path d="M48,8 L20,70 L38,70 L14,132 L62,58 L40,58 L62,8Z" fill="rgba(255,255,255,.3)" style="animation:bipulse .4s ease-in-out infinite"/>
+    </svg>
+  </div>
+
+  <div class="zc">
+    <div class="chip">// POWER_ON · 12V DC · 850W</div>
+    <h1 class="zt">
+      <span class="ln"><em>Power</em> On.</span>
+      <span class="ln">Let There</span>
+      <span class="ln">Be <span class="yw">Light.</span></span>
+    </h1>
+    <div class="dv"></div>
+    <p class="zb">You press the power button. 850 watts of electricity surge through copper traces thinner than a human hair. The Power Supply Unit converts 230V AC to 12V, 5V and 3.3V DC. Every component wakes from silence. The machine breathes.</p>
+    <div class="sr">
+      <div class="si"><div class="n">12V</div><div class="l">rail voltage</div></div>
+      <div class="si"><div class="n">0.3s</div><div class="l">to first POST</div></div>
+      <div class="si"><div class="n">850W</div><div class="l">peak draw</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════
+     ZONE 2: CPU
+══════════════════════ -->
+<section id="s1">
+  <div id="transistors1" style="position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3"></div>
+
+  <!-- FREE: CPU die closeup -->
+  <div style="position:absolute;right:4%;top:50%;transform:translateY(-50%);pointer-events:none;z-index:8;animation:gentlefloat 6s ease-in-out infinite">
+    <svg width="260" height="260" viewBox="0 0 260 260" xmlns="http://www.w3.org/2000/svg">
+      <!-- CPU package -->
+      <rect x="10" y="10" width="240" height="240" rx="8" fill="#111" stroke="#333" stroke-width="2"/>
+      <rect x="14" y="14" width="232" height="232" rx="6" fill="#1a1a1a"/>
+      <!-- CPU die (the actual chip) -->
+      <rect x="40" y="40" width="180" height="180" rx="4" fill="#001a0a" stroke="#00ff88" stroke-width="1.5"/>
+      <!-- core blocks (8 cores) -->
+      <g fill="#002210" stroke="#00cc66" stroke-width=".8">
+        <rect x="48" y="48" width="40" height="40" rx="2"/><rect x="96" y="48" width="40" height="40" rx="2"/>
+        <rect x="144" y="48" width="40" height="40" rx="2"/><rect x="48" y="96" width="40" height="40" rx="2"/>
+        <rect x="96" y="96" width="40" height="40" rx="2"/><rect x="144" y="96" width="40" height="40" rx="2"/>
+        <rect x="48" y="144" width="40" height="40" rx="2"/><rect x="96" y="144" width="40" height="40" rx="2"/>
+      </g>
+      <!-- core labels glowing -->
+      <text x="68" y="73" font-size="8" fill="#00ff88" text-anchor="middle" font-family="monospace" style="animation:clockpulse .5s step-end infinite">C0</text>
+      <text x="116" y="73" font-size="8" fill="#00ff88" text-anchor="middle" font-family="monospace" style="animation:clockpulse .5s step-end infinite .1s">C1</text>
+      <text x="164" y="73" font-size="8" fill="#00ff88" text-anchor="middle" font-family="monospace" style="animation:clockpulse .5s step-end infinite .2s">C2</text>
+      <text x="68" y="121" font-size="8" fill="#00ff88" text-anchor="middle" font-family="monospace" style="animation:clockpulse .5s step-end infinite .3s">C3</text>
+      <text x="116" y="121" font-size="8" fill="#4488ff" text-anchor="middle" font-family="monospace" style="animation:clockpulse .4s step-end infinite .15s">C4</text>
+      <text x="164" y="121" font-size="8" fill="#4488ff" text-anchor="middle" font-family="monospace" style="animation:clockpulse .45s step-end infinite .25s">C5</text>
+      <text x="68" y="169" font-size="8" fill="#ffd700" text-anchor="middle" font-family="monospace" style="animation:clockpulse .5s step-end infinite .35s">C6</text>
+      <text x="116" y="169" font-size="8" fill="#ffd700" text-anchor="middle" font-family="monospace" style="animation:clockpulse .5s step-end infinite .45s">C7</text>
+      <!-- cache block -->
+      <rect x="144" y="144" width="76" height="76" rx="2" fill="#001428" stroke="#4488ff" stroke-width="1"/>
+      <text x="182" y="182" font-size="8" fill="#4488ff" text-anchor="middle" font-family="monospace">L3</text>
+      <text x="182" y="192" font-size="7" fill="rgba(68,136,255,.6)" text-anchor="middle" font-family="monospace">CACHE</text>
+      <!-- internal bus traces -->
+      <g stroke="#00ff88" stroke-width=".6" opacity=".5">
+        <line x1="88" y1="48" x2="96" y2="48"/><line x1="88" y1="88" x2="96" y2="88"/><line x1="88" y1="96" x2="88" y2="144"/>
+        <line x1="136" y1="48" x2="144" y2="48"/><line x1="136" y1="88" x2="144" y2="88"/>
+        <line x1="88" y1="136" x2="96" y2="136"/><line x1="136" y1="136" x2="144" y2="136"/>
+      </g>
+      <!-- pins grid bottom -->
+      <g fill="#ffd700" opacity=".6">
+        <!-- row of pins -->
+        <rect x="30" y="228" width="4" height="8" rx="1"/><rect x="38" y="228" width="4" height="8" rx="1"/>
+        <rect x="46" y="228" width="4" height="8" rx="1"/><rect x="54" y="228" width="4" height="8" rx="1"/>
+        <rect x="62" y="228" width="4" height="8" rx="1"/><rect x="70" y="228" width="4" height="8" rx="1"/>
+        <rect x="78" y="228" width="4" height="8" rx="1"/><rect x="86" y="228" width="4" height="8" rx="1"/>
+        <rect x="94" y="228" width="4" height="8" rx="1"/><rect x="102" y="228" width="4" height="8" rx="1"/>
+        <rect x="110" y="228" width="4" height="8" rx="1"/><rect x="118" y="228" width="4" height="8" rx="1"/>
+        <rect x="126" y="228" width="4" height="8" rx="1"/><rect x="134" y="228" width="4" height="8" rx="1"/>
+        <rect x="142" y="228" width="4" height="8" rx="1"/><rect x="150" y="228" width="4" height="8" rx="1"/>
+        <rect x="158" y="228" width="4" height="8" rx="1"/><rect x="166" y="228" width="4" height="8" rx="1"/>
+        <rect x="174" y="228" width="4" height="8" rx="1"/><rect x="182" y="228" width="4" height="8" rx="1"/>
+        <rect x="190" y="228" width="4" height="8" rx="1"/><rect x="198" y="228" width="4" height="8" rx="1"/>
+        <rect x="206" y="228" width="4" height="8" rx="1"/><rect x="214" y="228" width="4" height="8" rx="1"/>
+        <rect x="222" y="228" width="4" height="8" rx="1"/>
+      </g>
+      <!-- brand text -->
+      <text x="130" y="20" font-size="7" fill="#888" text-anchor="middle" font-family="Share Tech Mono,monospace">INTEL CORE i9-14900K</text>
+    </svg>
+  </div>
+
+  <!-- Clock signal diagram -->
+  <div style="position:absolute;left:4%;bottom:15%;pointer-events:none;z-index:7;opacity:.7">
+    <svg width="200" height="80" viewBox="0 0 200 80" xmlns="http://www.w3.org/2000/svg">
+      <text x="0" y="12" font-size="7" fill="#00ff88" font-family="monospace">CLK 6GHz</text>
+      <!-- square wave -->
+      <path d="M0,40 L20,40 L20,15 L40,15 L40,40 L60,40 L60,15 L80,15 L80,40 L100,40 L100,15 L120,15 L120,40 L140,40 L140,15 L160,15 L160,40 L180,40 L180,15 L200,15" stroke="#00ff88" stroke-width="2" fill="none"/>
+      <text x="0" y="75" font-size="6" fill="rgba(0,255,136,.5)" font-family="monospace">1 cycle = 0.167ns</text>
+    </svg>
+  </div>
+
+  <div class="zc">
+    <div class="chip">// CPU · 6GHz · 24 cores · 3nm</div>
+    <h2 class="zt">
+      <span class="ln">The <em>Brain</em></span>
+      <span class="ln">Of The</span>
+      <span class="ln"><span class="bl">Machine.</span></span>
+    </h2>
+    <div class="dv"></div>
+    <p class="zb">Inside this chip, 30 billion transistors switch on and off 6 billion times per second. Each transistor is 3 nanometres — 20,000 times thinner than a human hair. The CPU fetches, decodes, executes — an endless rhythm of pure logic.</p>
+    <div class="sr">
+      <div class="si"><div class="n">30B</div><div class="l">transistors</div></div>
+      <div class="si"><div class="n">6GHz</div><div class="l">clock speed</div></div>
+      <div class="si"><div class="n">3nm</div><div class="l">process node</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════
+     ZONE 3: RAM + STORAGE
+══════════════════════ -->
+<section id="s2">
+  <div id="ramcells2" style="position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3"></div>
+
+  <!-- FREE: RAM stick -->
+  <div style="position:absolute;right:5%;top:40%;pointer-events:none;z-index:8;animation:gentlefloat 5s ease-in-out infinite">
+    <svg width="220" height="160" viewBox="0 0 220 160" xmlns="http://www.w3.org/2000/svg">
+      <!-- PCB -->
+      <rect x="5" y="25" width="210" height="110" rx="4" fill="#001428" stroke="#004488" stroke-width="1.5"/>
+      <!-- RAM chips on stick -->
+      <g fill="#001428" stroke="#4488ff" stroke-width="1">
+        <rect x="15" y="35" width="30" height="45" rx="2"/>
+        <rect x="52" y="35" width="30" height="45" rx="2"/>
+        <rect x="89" y="35" width="30" height="45" rx="2"/>
+        <rect x="126" y="35" width="30" height="45" rx="2"/>
+        <rect x="163" y="35" width="30" height="45" rx="2"/>
+      </g>
+      <!-- chip labels glowing -->
+      <text x="30" y="60" font-size="5" fill="#4488ff" text-anchor="middle" font-family="monospace" style="animation:ramcell .3s step-end infinite">MEM</text>
+      <text x="67" y="60" font-size="5" fill="#4488ff" text-anchor="middle" font-family="monospace" style="animation:ramcell .3s step-end infinite .05s">MEM</text>
+      <text x="104" y="60" font-size="5" fill="#4488ff" text-anchor="middle" font-family="monospace" style="animation:ramcell .3s step-end infinite .1s">MEM</text>
+      <text x="141" y="60" font-size="5" fill="#4488ff" text-anchor="middle" font-family="monospace" style="animation:ramcell .3s step-end infinite .15s">MEM</text>
+      <text x="178" y="60" font-size="5" fill="#4488ff" text-anchor="middle" font-family="monospace" style="animation:ramcell .3s step-end infinite .2s">MEM</text>
+      <!-- label -->
+      <text x="110" y="110" font-size="7" fill="#4488ff" text-anchor="middle" font-family="Share Tech Mono,monospace">DDR5 32GB 6400MHz</text>
+      <text x="110" y="120" font-size="6" fill="rgba(68,136,255,.4)" text-anchor="middle" font-family="Share Tech Mono,monospace">CORSAIR VENGEANCE</text>
+      <!-- gold contacts bottom -->
+      <g fill="#ffd700">
+        <rect x="12" y="128" width="6" height="6" rx="1"/><rect x="22" y="128" width="6" height="6" rx="1"/>
+        <rect x="32" y="128" width="6" height="6" rx="1"/><rect x="42" y="128" width="6" height="6" rx="1"/>
+        <rect x="52" y="128" width="6" height="6" rx="1"/><rect x="62" y="128" width="6" height="6" rx="1"/>
+        <rect x="72" y="128" width="6" height="6" rx="1"/><rect x="82" y="128" width="6" height="6" rx="1"/>
+        <rect x="92" y="128" width="6" height="6" rx="1"/><rect x="102" y="128" width="6" height="6" rx="1"/>
+        <rect x="112" y="128" width="6" height="6" rx="1"/><rect x="122" y="128" width="6" height="6" rx="1"/>
+        <rect x="132" y="128" width="6" height="6" rx="1"/><rect x="142" y="128" width="6" height="6" rx="1"/>
+        <rect x="152" y="128" width="6" height="6" rx="1"/><rect x="162" y="128" width="6" height="6" rx="1"/>
+        <rect x="172" y="128" width="6" height="6" rx="1"/><rect x="182" y="128" width="6" height="6" rx="1"/>
+        <rect x="192" y="128" width="6" height="6" rx="1"/>
+      </g>
+      <!-- RGB strip glow -->
+      <rect x="5" y="25" width="210" height="6" rx="4" fill="none" stroke="rgba(68,136,255,.6)" stroke-width="3" style="animation:bipulse 1.5s ease-in-out infinite"/>
+    </svg>
+  </div>
+
+  <!-- FREE: SSD -->
+  <div style="position:absolute;right:5%;bottom:15%;pointer-events:none;z-index:7;animation:gentlefloat 7s ease-in-out infinite .8s">
+    <svg width="200" height="90" viewBox="0 0 200 90" xmlns="http://www.w3.org/2000/svg">
+      <rect x="2" y="2" width="196" height="86" rx="6" fill="#111" stroke="#333" stroke-width="1.5"/>
+      <rect x="4" y="4" width="192" height="82" rx="5" fill="#1a1a1a"/>
+      <!-- controller chip -->
+      <rect x="20" y="18" width="45" height="45" rx="3" fill="#0a0a0a" stroke="#555" stroke-width="1"/>
+      <text x="42" y="42" font-size="7" fill="#888" text-anchor="middle" font-family="monospace">NVMe</text>
+      <text x="42" y="52" font-size="6" fill="#666" text-anchor="middle" font-family="monospace">CTRL</text>
+      <!-- NAND flash chips -->
+      <rect x="80" y="18" width="28" height="28" rx="2" fill="#0a0a0a" stroke="#444" stroke-width="1"/>
+      <rect x="114" y="18" width="28" height="28" rx="2" fill="#0a0a0a" stroke="#444" stroke-width="1"/>
+      <rect x="148" y="18" width="28" height="28" rx="2" fill="#0a0a0a" stroke="#444" stroke-width="1"/>
+      <text x="94" y="35" font-size="5.5" fill="#666" text-anchor="middle" font-family="monospace">NAND</text>
+      <text x="128" y="35" font-size="5.5" fill="#666" text-anchor="middle" font-family="monospace">NAND</text>
+      <text x="162" y="35" font-size="5.5" fill="#666" text-anchor="middle" font-family="monospace">NAND</text>
+      <!-- M.2 contacts -->
+      <g fill="#ffd700">
+        <rect x="80" y="70" width="4" height="14" rx="1"/><rect x="87" y="70" width="4" height="14" rx="1"/>
+        <rect x="94" y="70" width="4" height="14" rx="1"/><rect x="101" y="70" width="4" height="14" rx="1"/>
+        <rect x="108" y="70" width="4" height="14" rx="1"/><rect x="115" y="70" width="4" height="14" rx="1"/>
+        <rect x="122" y="70" width="4" height="14" rx="1"/>
+      </g>
+      <text x="40" y="76" font-size="6" fill="#888" font-family="Share Tech Mono,monospace">Samsung 990 Pro 2TB NVMe</text>
+      <!-- activity LED -->
+      <circle cx="170" cy="72" r="5" fill="#ff6b35" style="animation:bipulse .2s step-end infinite"/>
+    </svg>
+  </div>
+
+  <!-- Data flow packets -->
+  <div id="packets2" style="position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:6"></div>
+
+  <div class="zc">
+    <div class="chip">// RAM · 32GB DDR5 · 2TB NVMe SSD</div>
+    <h2 class="zt">
+      <span class="ln"><em>Memory</em> —</span>
+      <span class="ln">Fast and</span>
+      <span class="ln"><span class="bl">Forgotten.</span></span>
+    </h2>
+    <div class="dv"></div>
+    <p class="zb">RAM holds every running thought — volatile, temporary, 6,400 million transfers per second. Switch off the power and it all vanishes. The SSD beneath remembers everything — 3D NAND cells storing 3 bits per flash cell, forever patient in the dark.</p>
+    <div class="sr">
+      <div class="si"><div class="n">32GB</div><div class="l">DDR5 RAM</div></div>
+      <div class="si"><div class="n">6400</div><div class="l">MT/s speed</div></div>
+      <div class="si"><div class="n">7GB/s</div><div class="l">NVMe read</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════
+     ZONE 4: GPU
+══════════════════════ -->
+<section id="s3">
+  <!-- PIXEL GRID rendering -->
+  <div id="pixels3" style="position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3"></div>
+
+  <!-- FREE: GPU card -->
+  <div style="position:absolute;right:3%;top:50%;transform:translateY(-50%);pointer-events:none;z-index:8;animation:gentlefloat 6s ease-in-out infinite">
+    <svg width="280" height="200" viewBox="0 0 280 200" xmlns="http://www.w3.org/2000/svg">
+      <!-- PCB -->
+      <rect x="5" y="20" width="270" height="165" rx="6" fill="#0a001e" stroke="#333" stroke-width="1.5"/>
+      <rect x="7" y="22" width="266" height="161" rx="5" fill="#100028"/>
+      <!-- GPU die -->
+      <rect x="20" y="35" width="100" height="100" rx="4" fill="#0d0028" stroke="#c864ff" stroke-width="1.5"/>
+      <!-- shader cores grid -->
+      <g fill="#140038" stroke="#9b5de5" stroke-width=".5">
+        <rect x="25" y="40" width="14" height="14" rx="1"/><rect x="42" y="40" width="14" height="14" rx="1"/>
+        <rect x="59" y="40" width="14" height="14" rx="1"/><rect x="76" y="40" width="14" height="14" rx="1"/>
+        <rect x="93" y="40" width="14" height="14" rx="1"/>
+        <rect x="25" y="57" width="14" height="14" rx="1"/><rect x="42" y="57" width="14" height="14" rx="1"/>
+        <rect x="59" y="57" width="14" height="14" rx="1"/><rect x="76" y="57" width="14" height="14" rx="1"/>
+        <rect x="93" y="57" width="14" height="14" rx="1"/>
+        <rect x="25" y="74" width="14" height="14" rx="1"/><rect x="42" y="74" width="14" height="14" rx="1"/>
+        <rect x="59" y="74" width="14" height="14" rx="1"/><rect x="76" y="74" width="14" height="14" rx="1"/>
+        <rect x="93" y="74" width="14" height="14" rx="1"/>
+        <rect x="25" y="91" width="14" height="14" rx="1"/><rect x="42" y="91" width="14" height="14" rx="1"/>
+        <rect x="59" y="91" width="14" height="14" rx="1"/><rect x="76" y="91" width="14" height="14" rx="1"/>
+        <rect x="93" y="91" width="14" height="14" rx="1"/>
+        <rect x="25" y="108" width="14" height="14" rx="1"/><rect x="42" y="108" width="14" height="14" rx="1"/>
+        <rect x="59" y="108" width="14" height="14" rx="1"/><rect x="76" y="108" width="14" height="14" rx="1"/>
+        <rect x="93" y="108" width="14" height="14" rx="1"/>
+      </g>
+      <!-- active shader glow -->
+      <rect x="42" y="57" width="14" height="14" rx="1" fill="#c864ff" style="animation:ramcell .2s step-end infinite" opacity=".8"/>
+      <rect x="76" y="74" width="14" height="14" rx="1" fill="#c864ff" style="animation:ramcell .2s step-end infinite .05s" opacity=".8"/>
+      <rect x="59" y="108" width="14" height="14" rx="1" fill="#c864ff" style="animation:ramcell .2s step-end infinite .1s" opacity=".8"/>
+      <!-- VRAM chips -->
+      <g fill="#08001a" stroke="#7b2fbe" stroke-width="1">
+        <rect x="135" y="35" width="35" height="35" rx="2"/><rect x="178" y="35" width="35" height="35" rx="2"/>
+        <rect x="221" y="35" width="35" height="35" rx="2"/><rect x="135" y="78" width="35" height="35" rx="2"/>
+        <rect x="178" y="78" width="35" height="35" rx="2"/><rect x="221" y="78" width="35" height="35" rx="2"/>
+      </g>
+      <text x="152" y="57" font-size="6" fill="#9b5de5" text-anchor="middle" font-family="monospace">VRAM</text>
+      <text x="195" y="57" font-size="6" fill="#9b5de5" text-anchor="middle" font-family="monospace">VRAM</text>
+      <text x="238" y="57" font-size="6" fill="#9b5de5" text-anchor="middle" font-family="monospace">VRAM</text>
+      <text x="152" y="100" font-size="6" fill="#9b5de5" text-anchor="middle" font-family="monospace">VRAM</text>
+      <text x="195" y="100" font-size="6" fill="#9b5de5" text-anchor="middle" font-family="monospace">VRAM</text>
+      <text x="238" y="100" font-size="6" fill="#9b5de5" text-anchor="middle" font-family="monospace">VRAM</text>
+      <!-- label -->
+      <text x="140" y="148" font-size="7" fill="#c864ff" font-family="Share Tech Mono,monospace">RTX 4090 · 24GB GDDR6X</text>
+      <text x="140" y="158" font-size="6" fill="rgba(200,100,255,.4)" font-family="Share Tech Mono,monospace">16,384 CUDA CORES · 82 TFLOPS</text>
+      <!-- display outputs -->
+      <g fill="#333" stroke="#555" stroke-width="1">
+        <rect x="15" y="150" width="25" height="20" rx="2"/>
+        <rect x="45" y="150" width="25" height="20" rx="2"/>
+        <rect x="75" y="150" width="25" height="20" rx="2"/>
+        <rect x="105" y="150" width="25" height="20" rx="2"/>
+      </g>
+      <text x="27" y="163" font-size="5" fill="#888" text-anchor="middle" font-family="monospace">DP</text>
+      <text x="57" y="163" font-size="5" fill="#888" text-anchor="middle" font-family="monospace">DP</text>
+      <text x="87" y="163" font-size="5" fill="#888" text-anchor="middle" font-family="monospace">DP</text>
+      <text x="117" y="163" font-size="5" fill="#888" text-anchor="middle" font-family="monospace">HDMI</text>
+      <!-- PCIe connector -->
+      <g fill="#ffd700">
+        <rect x="135" y="172" width="4" height="10" rx="1"/><rect x="143" y="172" width="4" height="10" rx="1"/>
+        <rect x="151" y="172" width="4" height="10" rx="1"/><rect x="159" y="172" width="4" height="10" rx="1"/>
+        <rect x="167" y="172" width="4" height="10" rx="1"/><rect x="175" y="172" width="4" height="10" rx="1"/>
+        <rect x="183" y="172" width="4" height="10" rx="1"/><rect x="191" y="172" width="4" height="10" rx="1"/>
+        <rect x="199" y="172" width="4" height="10" rx="1"/><rect x="207" y="172" width="4" height="10" rx="1"/>
+      </g>
+      <!-- RGB glow strip -->
+      <rect x="5" y="20" width="270" height="5" rx="4" fill="none" stroke="rgba(200,100,255,.7)" stroke-width="3" style="animation:bipulse 2s ease-in-out infinite"/>
+    </svg>
+  </div>
+
+  <!-- Triangle wireframe floating (3D geometry) -->
+  <div style="position:absolute;left:4%;top:30%;pointer-events:none;z-index:7;animation:gentlefloat 4s ease-in-out infinite;opacity:.7">
+    <svg width="160" height="160" viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+      <text x="80" y="14" font-size="7" fill="rgba(200,100,255,.6)" text-anchor="middle" font-family="monospace">3D WIREFRAME</text>
+      <!-- tetrahedron wireframe -->
+      <polygon points="80,20 20,130 140,130" fill="rgba(200,100,255,.05)" stroke="#c864ff" stroke-width="1.5"/>
+      <line x1="80" y1="20" x2="80" y2="130" stroke="rgba(200,100,255,.4)" stroke-width="1" stroke-dasharray="4,3"/>
+      <line x1="20" y1="130" x2="110" y2="70" stroke="rgba(200,100,255,.3)" stroke-width="1" stroke-dasharray="3,4"/>
+      <line x1="140" y1="130" x2="50" y2="70" stroke="rgba(200,100,255,.3)" stroke-width="1" stroke-dasharray="3,4"/>
+      <!-- vertex dots -->
+      <circle cx="80" cy="20" r="4" fill="#c864ff" style="animation:bipulse 1s infinite"/>
+      <circle cx="20" cy="130" r="4" fill="#c864ff" style="animation:bipulse 1s infinite .33s"/>
+      <circle cx="140" cy="130" r="4" fill="#c864ff" style="animation:bipulse 1s infinite .66s"/>
+      <circle cx="80" cy="130" r="3" fill="rgba(200,100,255,.6)"/>
+      <circle cx="110" cy="70" r="3" fill="rgba(200,100,255,.5)"/>
+      <circle cx="50" cy="70" r="3" fill="rgba(200,100,255,.5)"/>
+      <!-- normal vectors -->
+      <line x1="80" y1="90" x2="80" y2="60" stroke="#ffd700" stroke-width="1" marker-end="url(#arrow)"/>
+      <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M2,2 L8,5 L2,8" fill="none" stroke="#ffd700" stroke-width="1.5"/></marker></defs>
+    </svg>
+  </div>
+
+  <div class="zc">
+    <div class="chip">// GPU · 16,384 CUDA cores · 82 TFLOPS</div>
+    <h2 class="zt">
+      <span class="ln">16,384 <em>Cores</em></span>
+      <span class="ln">All Drawing</span>
+      <span class="ln"><span class="pp">Your World.</span></span>
+    </h2>
+    <div class="dv"></div>
+    <p class="zb">While the CPU thinks in series, the GPU thinks in parallel — 16,384 tiny cores all firing simultaneously. Every triangle is rasterised, every pixel shaded, every shadow ray-traced. 240 frames per second of pure mathematical beauty.</p>
+    <div class="sr">
+      <div class="si"><div class="n">16K</div><div class="l">CUDA cores</div></div>
+      <div class="si"><div class="n">82T</div><div class="l">FLOPS</div></div>
+      <div class="si"><div class="n">240</div><div class="l">FPS max</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════
+     ZONE 5: NETWORK
+══════════════════════ -->
+<section id="s4">
+  <div id="packets4" style="position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3"></div>
+
+  <!-- FREE: Network topology -->
+  <div style="position:absolute;right:4%;top:50%;transform:translateY(-50%);pointer-events:none;z-index:8;animation:gentlefloat 8s ease-in-out infinite">
+    <svg width="260" height="260" viewBox="0 0 260 260" xmlns="http://www.w3.org/2000/svg">
+      <!-- YOUR computer (centre) -->
+      <circle cx="130" cy="130" r="22" fill="#001428" stroke="#00d4ff" stroke-width="2" style="animation:bipulse 2s ease-in-out infinite"/>
+      <text x="130" y="127" font-size="7" fill="#00d4ff" text-anchor="middle" font-family="monospace">YOUR</text>
+      <text x="130" y="137" font-size="7" fill="#00d4ff" text-anchor="middle" font-family="monospace">PC</text>
+      <!-- Router -->
+      <circle cx="130" cy="50" r="16" fill="#001428" stroke="#00ff88" stroke-width="1.5"/>
+      <text x="130" y="54" font-size="6" fill="#00ff88" text-anchor="middle" font-family="monospace">ROUTER</text>
+      <!-- ISP -->
+      <circle cx="210" cy="90" r="16" fill="#001428" stroke="#ffd700" stroke-width="1.5" style="animation:bipulse 3s infinite .5s"/>
+      <text x="210" y="94" font-size="6" fill="#ffd700" text-anchor="middle" font-family="monospace">ISP</text>
+      <!-- DNS Server -->
+      <circle cx="210" cy="170" r="16" fill="#001428" stroke="#ff6b35" stroke-width="1.5"/>
+      <text x="210" y="174" font-size="6" fill="#ff6b35" text-anchor="middle" font-family="monospace">DNS</text>
+      <!-- Google server -->
+      <circle cx="50" cy="90" r="16" fill="#001428" stroke="#4285f4" stroke-width="1.5" style="animation:bipulse 2.5s infinite 1s"/>
+      <text x="50" y="94" font-size="6" fill="#4285f4" text-anchor="middle" font-family="monospace">GOOGLE</text>
+      <!-- CDN -->
+      <circle cx="50" cy="170" r="16" fill="#001428" stroke="#c864ff" stroke-width="1.5"/>
+      <text x="50" y="174" font-size="6" fill="#c864ff" text-anchor="middle" font-family="monospace">CDN</text>
+      <!-- connections -->
+      <g stroke="rgba(0,212,255,.3)" stroke-width="1" stroke-dasharray="5,3" fill="none">
+        <line x1="130" y1="108" x2="130" y2="66"/>
+        <line x1="130" y1="108" x2="196" y2="100"/>
+        <line x1="130" y1="108" x2="194" y2="160"/>
+        <line x1="130" y1="108" x2="66" y2="100"/>
+        <line x1="130" y1="108" x2="66" y2="160"/>
+        <line x1="130" y1="66" x2="196" y2="96"/>
+        <line x1="196" y1="104" x2="196" y2="156"/>
+      </g>
+      <!-- animated packets on connections -->
+      <circle r="4" fill="#00d4ff">
+        <animateMotion dur="1.5s" repeatCount="indefinite" path="M130,108 L130,66"/>
+      </circle>
+      <circle r="3" fill="#ffd700">
+        <animateMotion dur="2s" repeatCount="indefinite" path="M130,108 L194,100"/>
+      </circle>
+      <circle r="3" fill="#4285f4">
+        <animateMotion dur="1.8s" repeatCount="indefinite" path="M66,100 L130,108"/>
+      </circle>
+      <!-- ping waves -->
+      <circle cx="130" cy="130" r="22" fill="none" stroke="#00d4ff" stroke-width="1" opacity="0">
+        <animate attributeName="r" values="22;60" dur="2s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values=".6;0" dur="2s" repeatCount="indefinite"/>
+      </circle>
+      <!-- labels -->
+      <text x="130" y="248" font-size="7" fill="rgba(0,212,255,.5)" text-anchor="middle" font-family="monospace">TCP/IP TOPOLOGY</text>
+    </svg>
+  </div>
+
+  <!-- Network card -->
+  <div style="position:absolute;left:5%;bottom:20%;pointer-events:none;z-index:7;animation:gentlefloat 5s ease-in-out infinite .4s;opacity:.8">
+    <svg width="180" height="80" viewBox="0 0 180 80" xmlns="http://www.w3.org/2000/svg">
+      <rect x="2" y="2" width="176" height="76" rx="5" fill="#001228" stroke="#004466" stroke-width="1.5"/>
+      <!-- controller -->
+      <rect x="12" y="12" width="40" height="40" rx="2" fill="#001428" stroke="#00d4ff" stroke-width="1"/>
+      <text x="32" y="35" font-size="6" fill="#00d4ff" text-anchor="middle" font-family="monospace">NIC</text>
+      <!-- ports -->
+      <rect x="140" y="15" width="28" height="22" rx="2" fill="#111" stroke="#444" stroke-width="1"/>
+      <text x="154" y="28" font-size="5" fill="#666" text-anchor="middle" font-family="monospace">RJ45</text>
+      <!-- activity LEDs -->
+      <circle cx="140" cy="48" r="4" fill="#00ff88" style="animation:bipulse .15s step-end infinite"/>
+      <circle cx="152" cy="48" r="4" fill="#ffd700" style="animation:bipulse .15s step-end infinite .05s"/>
+      <text x="90" y="65" font-size="6" fill="#888" text-anchor="middle" font-family="Share Tech Mono,monospace">10Gbps Ethernet</text>
+    </svg>
+  </div>
+
+  <div class="zc">
+    <div class="chip">// NETWORK · TCP/IP · 10Gbps · ~20ms ping</div>
+    <h2 class="zt">
+      <span class="ln">Every Packet</span>
+      <span class="ln">Finds Its</span>
+      <span class="ln"><span class="bl">Way Home.</span></span>
+    </h2>
+    <div class="dv"></div>
+    <p class="zb">Data leaves your machine in packets — each one labelled, numbered, routed. They bounce through fibre optic cables at 200,000 km/s, hop through routers on 4 continents, reassemble on the other side. A love letter delivered in 20 milliseconds.</p>
+    <div class="sr">
+      <div class="si"><div class="n">10Gb</div><div class="l">NIC speed</div></div>
+      <div class="si"><div class="n">20ms</div><div class="l">global ping</div></div>
+      <div class="si"><div class="n">200k</div><div class="l">km/s in fibre</div></div>
+    </div>
+    <p class="fnote">// END OF TOUR · power off · sleep(∞)</p>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+<script>
+gsap.registerPlugin(ScrollTrigger);
+
+/* CURSOR */
+const cur=document.getElementById('cur'),cur2=document.getElementById('cur2');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;cur.style.left=mx+'px';cur.style.top=my+'px'});
+(function lp(){rx+=(mx-rx)*.09;ry+=(my-ry)*.09;cur2.style.left=rx+'px';cur2.style.top=ry+'px';requestAnimationFrame(lp)})();
+
+/* ELECTRONS zone 0 */
+function spawnElectrons(){
+  const c=document.getElementById('electrons0');
+  if(!c)return;
+  for(let i=0;i<30;i++){
+    const el=document.createElement('div');
+    const isH=Math.random()>.5;
+    el.style.cssText=`position:absolute;width:6px;height:6px;border-radius:50%;background:#00ff88;box-shadow:0 0 8px #00ff88;${isH?`top:${Math.random()*100}%;animation:packetfly ${2+Math.random()*3}s linear ${-Math.random()*5}s infinite`:`left:${Math.random()*100}%;top:-10px;animation:packetfly2 ${3+Math.random()*4}s linear ${-Math.random()*6}s infinite`};opacity:${.4+Math.random()*.6};pointer-events:none`;
+    c.appendChild(el);
+  }
+}
+
+/* TRANSISTORS zone 1 */
+function spawnTransistors(){
+  const c=document.getElementById('transistors1');
+  if(!c)return;
+  for(let i=0;i<50;i++){
+    const el=document.createElement('div');
+    el.className='pdot';
+    const sz=3+Math.random()*5;
+    const col=Math.random()>.5?'#4488ff':'#00ff88';
+    el.style.cssText=`width:${sz}px;height:${sz}px;left:${Math.random()*100}%;top:${Math.random()*100}%;background:${col};box-shadow:0 0 ${sz*2}px ${col};animation-duration:${.2+Math.random()*.4}s;animation-delay:${-Math.random()*.4}s`;
+    c.appendChild(el);
+  }
+}
+
+/* RAM cells zone 2 */
+function spawnRamCells(){
+  const c=document.getElementById('ramcells2');
+  if(!c)return;
+  for(let i=0;i<80;i++){
+    const el=document.createElement('div');
+    el.style.cssText=`position:absolute;width:8px;height:8px;border-radius:1px;left:${Math.random()*100}%;top:${Math.random()*100}%;border:1px solid rgba(68,136,255,.3);animation:ramcell ${.1+Math.random()*.3}s step-end ${-Math.random()*.3}s infinite;pointer-events:none`;
+    c.appendChild(el);
+  }
+  // data packets
+  const p=document.getElementById('packets2');
+  if(!p)return;
+  for(let i=0;i<15;i++){
+    const el=document.createElement('div');
+    const goR=Math.random()>.5;
+    el.style.cssText=`position:absolute;width:${20+Math.random()*30}px;height:8px;border-radius:2px;background:rgba(68,136,255,.6);top:${Math.random()*100}%;animation:${goR?'packetfly':'packetfly2'} ${1+Math.random()*2}s linear ${-Math.random()*3}s infinite;pointer-events:none;box-shadow:0 0 6px #4488ff`;
+    p.appendChild(el);
+  }
+}
+
+/* PIXELS zone 3 */
+function spawnPixels(){
+  const c=document.getElementById('pixels3');
+  if(!c)return;
+  const colors=['#c864ff','#ff00ff','#4488ff','#00ffff','#ffd700','#ff6b35'];
+  for(let i=0;i<120;i++){
+    const el=document.createElement('div');
+    const sz=6+Math.random()*14;
+    const col=colors[Math.floor(Math.random()*colors.length)];
+    el.style.cssText=`position:absolute;width:${sz}px;height:${sz}px;border-radius:1px;left:${Math.random()*100}%;top:${Math.random()*100}%;background:${col};opacity:0;animation:pixelrender ${.3+Math.random()*.8}s ease ${-Math.random()*2}s infinite;pointer-events:none`;
+    c.appendChild(el);
+  }
+}
+
+/* NETWORK packets zone 4 */
+function spawnNetPackets(){
+  const c=document.getElementById('packets4');
+  if(!c)return;
+  for(let i=0;i<20;i++){
+    const el=document.createElement('div');
+    const goR=Math.random()>.5;
+    el.style.cssText=`position:absolute;width:${12+Math.random()*20}px;height:6px;border-radius:2px;background:rgba(0,212,255,.6);top:${Math.random()*100}%;animation:${goR?'packetfly':'packetfly2'} ${.8+Math.random()*2}s linear ${-Math.random()*3}s infinite;pointer-events:none;box-shadow:0 0 8px #00d4ff`;
+    c.appendChild(el);
+  }
+}
+
+spawnElectrons();
+spawnTransistors();
+spawnRamCells();
+spawnPixels();
+spawnNetPackets();
+
+/* SCROLL REVEAL */
+const sections=document.querySelectorAll('section');
+const dots=document.querySelectorAll('.dot');
+const hdEl=document.getElementById('hd');
+const hzEl=document.getElementById('hz');
+const htEl=document.getElementById('ht');
+const pbar=document.getElementById('pbar');
+const zNames=['POWER SUPPLY','CPU','RAM + SSD','GPU','NETWORK'];
+const hudVals=['12V','6GHz','6400MT/s','82TFLOPS','10Gbps'];
+const hudUnits=['VOLTAGE','CLOCK','BANDWIDTH','COMPUTE','SPEED'];
+const hudTips=['// booting','// executing','// caching','// rendering','// routing'];
+
+const obs=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(!e.isIntersecting)return;
+    const s=e.target;
+    const chip=s.querySelector('.chip');if(chip)gsap.to(chip,{opacity:1,y:0,duration:.6,ease:'power2.out'});
+    gsap.to(s.querySelectorAll('.ln'),{y:'0%',duration:1,stagger:.13,ease:'power3.out',delay:.08});
+    const dv=s.querySelector('.dv');if(dv)gsap.to(dv,{opacity:1,duration:.6,delay:.3});
+    const zb=s.querySelector('.zb');if(zb)gsap.to(zb,{opacity:1,y:0,duration:.9,delay:.35,ease:'power2.out'});
+    const sr=s.querySelector('.sr');if(sr)gsap.to(sr,{opacity:1,y:0,duration:.8,delay:.5,ease:'power2.out'});
+    obs.unobserve(s);
+  });
+},{threshold:.2});
+sections.forEach(s=>obs.observe(s));
+
+window.addEventListener('scroll',()=>{
+  const p=Math.max(0,Math.min(1,window.scrollY/(document.body.scrollHeight-innerHeight)));
+  pbar.style.width=(p*100)+'%';
+  const zi=Math.min(Math.floor(p*5),4);
+  hdEl.textContent=hudVals[zi];
+  document.getElementById('hu').textContent=hudUnits[zi];
+  hzEl.textContent=zNames[zi];
+  htEl.textContent=hudTips[zi];
+  dots.forEach((dt,i)=>dt.classList.toggle('on',i===zi));
+},{passive:true});
+
+dots.forEach(dot=>{dot.addEventListener('click',()=>sections[parseInt(dot.dataset.i)].scrollIntoView({behavior:'smooth'}));});
+
+/* LOADER */
+window.addEventListener('load',()=>{
+  setTimeout(()=>document.getElementById('ldfill').style.width='100%',100);
+  setTimeout(()=>{
+    document.getElementById('loader').classList.add('out');
+    setTimeout(()=>{const l=document.getElementById('loader');if(l)l.remove();},950);
+    const s0=sections[0];
+    const chip0=s0.querySelector('.chip');if(chip0)gsap.to(chip0,{opacity:1,y:0,duration:.6,delay:.3});
+    gsap.to(s0.querySelectorAll('.ln'),{y:'0%',duration:1,stagger:.15,ease:'power3.out',delay:.4});
+    gsap.to(s0.querySelector('.dv'),{opacity:1,duration:.6,delay:.7});
+    gsap.to(s0.querySelector('.zb'),{opacity:1,y:0,duration:.9,delay:.8});
+    const sr0=s0.querySelector('.sr');if(sr0)gsap.to(sr0,{opacity:1,y:0,duration:.8,delay:1});
+  },2600);
+});
+</script>
+</body>
+</html>
